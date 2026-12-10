@@ -1,4 +1,5 @@
 from conexion import ConexionBD
+from utils.helpers import limpiar_valor
 
 
 class ClienteModel:
@@ -18,11 +19,12 @@ class ClienteModel:
             "limite_credito",
             "condiciones_pago",
             "categoria_volumen_compras",
+            "ruta_logo",
         ]
 
-    def obtener_todos(self):
+    def listar(self):
         cols_sql = ", ".join(f"`{c}`" for c in self.columnas)
-        sql = f"SELECT {cols_sql} FROM `{self.tabla}` ORDER BY `{self.pk}` ASC"
+        sql = f"SELECT {cols_sql} FROM `{self.tabla}` ORDER BY `{self.pk}` DESC"
         conn = self.db.conectar()
         try:
             cursor = conn.cursor()
@@ -49,16 +51,16 @@ class ClienteModel:
         try:
             cursor = conn.cursor()
             params = (
-                self._limpiar(datos.get("razon_social")),
-                self._limpiar(datos.get("persona_contacto")),
-                self._limpiar(datos.get("direccion_fiscal")),
-                self._limpiar(datos.get("codigo")),
-                self._limpiar(datos.get("RUC")),
-                self._limpiar(datos.get("telefono")),
-                self._limpiar(datos.get("correo_electronico")),
-                self._limpiar(datos.get("limite_credito")),
-                self._limpiar(datos.get("condiciones_pago")),
-                self._limpiar(datos.get("categoria_volumen_compras")),
+                limpiar_valor(datos.get("razon_social")),
+                limpiar_valor(datos.get("persona_contacto")),
+                limpiar_valor(datos.get("direccion_fiscal")),
+                limpiar_valor(datos.get("codigo")),
+                limpiar_valor(datos.get("RUC")),
+                limpiar_valor(datos.get("telefono")),
+                limpiar_valor(datos.get("correo_electronico")),
+                limpiar_valor(datos.get("limite_credito")),
+                limpiar_valor(datos.get("condiciones_pago")),
+                limpiar_valor(datos.get("categoria_volumen_compras")),
             )
             cursor.callproc("InsertarCliente", params)
             conn.commit()
@@ -67,14 +69,26 @@ class ClienteModel:
             conn.close()
 
     def actualizar(self, id_cliente, datos):
-        cols_update = [c for c in self.columnas if c != self.pk]
-        set_sql = ", ".join(f"`{c}` = %s" for c in cols_update)
+        cols_upd = [c for c in self.columnas if c != self.pk]
+        set_sql = ", ".join(f"`{c}` = %s" for c in cols_upd)
         sql = f"UPDATE `{self.tabla}` SET {set_sql} WHERE `{self.pk}` = %s"
-        valores = [self._limpiar(datos.get(c)) for c in cols_update] + [id_cliente]
+        valores = [limpiar_valor(datos.get(c)) for c in cols_upd] + [id_cliente]
         conn = self.db.conectar()
         try:
             cursor = conn.cursor()
             cursor.execute(sql, valores)
+            conn.commit()
+            return cursor.rowcount
+        finally:
+            cursor.close()
+            conn.close()
+
+    def actualizar_imagen(self, id_cliente, ruta_relativa):
+        sql = f"UPDATE `{self.tabla}` SET `ruta_logo` = %s WHERE `{self.pk}` = %s"
+        conn = self.db.conectar()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(sql, (str(ruta_relativa) if ruta_relativa else None, id_cliente))
             conn.commit()
             return cursor.rowcount
         finally:
@@ -92,10 +106,3 @@ class ClienteModel:
         finally:
             cursor.close()
             conn.close()
-
-    @staticmethod
-    def _limpiar(valor):
-        if valor is None:
-            return None
-        texto = str(valor).strip()
-        return None if texto == "" else texto

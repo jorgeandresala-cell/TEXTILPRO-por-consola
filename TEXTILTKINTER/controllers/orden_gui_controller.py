@@ -1,72 +1,121 @@
 from tkinter import messagebox
 from models.orden_model import OrdenModel
-from views.orden_toplevel_view import OrdenToplevelView
 
 
 class OrdenGUIController:
-    def __init__(self, vista: OrdenToplevelView):
+    def __init__(self, vista):
         self.vista = vista
         self.modelo = OrdenModel()
-        self.mapa_clientes = {}
-        self.mapa_productos = {}
+        self._conectar_eventos()
+        self.cargar_ordenes()
 
+    def _conectar_eventos(self):
         self.vista.btn_guardar.configure(command=self.guardar)
-        self._cargar_combos()
-        self._cargar_ordenes()
+        self.vista.btn_actualizar.configure(command=self.actualizar)
+        self.vista.btn_eliminar.configure(command=self.eliminar)
+        self.vista.btn_buscar.configure(command=self.buscar)
+        self.vista.btn_limpiar.configure(command=self.limpiar)
+        self.vista.tree.bind("<<TreeviewSelect>>", self._on_seleccionar_fila)
 
-    def _cargar_combos(self):
+    def cargar_ordenes(self):
         try:
-            valores_cli = []
-            for id_c, cod, razon in self.modelo.obtener_opciones_clientes():
-                etq = f"{cod} - {razon}"
-                self.mapa_clientes[etq] = id_c
-                valores_cli.append(etq)
-            self.vista.cb_cliente["values"] = valores_cli
-            if valores_cli:
-                self.vista.cb_cliente.current(0)
-
-            valores_prod = []
-            for id_p, cod, nom in self.modelo.obtener_opciones_productos():
-                etq = f"{cod} - {nom}"
-                self.mapa_productos[etq] = id_p
-                valores_prod.append(etq)
-            self.vista.cb_producto["values"] = valores_prod
-            if valores_prod:
-                self.vista.cb_producto.current(0)
+            filas = self.modelo.listar_crud()
+            self.vista.cargar_tabla(filas or [])
         except Exception as e:
-            messagebox.showerror("Error al cargar combos", str(e), parent=self.vista)
+            messagebox.showerror("Error al cargar órdenes", str(e))
 
-    def _cargar_ordenes(self):
-        try:
-            self.vista.cargar_ordenes(self.modelo.listar_ordenes_detalle())
-        except Exception as e:
-            messagebox.showerror("Error al listar órdenes", str(e), parent=self.vista)
+    def _on_seleccionar_fila(self, _event=None):
+        seleccion = self.vista.tree.selection()
+        if not seleccion:
+            return
+        valores = self.vista.tree.item(seleccion[0], "values")
+        columnas = [c[0] for c in self.vista.CAMPOS]
+        datos = dict(zip(columnas, valores))
+        self.vista.rellenar_datos(datos)
 
     def guardar(self):
-        num_orden = self.vista.ent_num_orden.get().strip()
-        cant_txt = self.vista.ent_cantidad.get().strip()
-        id_cliente = self.mapa_clientes.get(self.vista.cb_cliente.get())
-        id_producto = self.mapa_productos.get(self.vista.cb_producto.get())
+        datos = self.vista.obtener_datos()
+        numero_orden = datos.get("numero_orden", "").strip()
+        id_cliente = datos.get("id_cliente", "").strip()
+        id_producto = datos.get("id_producto", "").strip()
+        cantidad = datos.get("cantidad", "").strip()
+        prioridad = datos.get("prioridad", "").strip() or "Media"
+        estado_actual = datos.get("estado_actual", "").strip() or "Pendiente"
 
-        if not num_orden or not cant_txt.isdigit():
-            messagebox.showwarning("Validación", "Ingrese un N° de orden y una cantidad numérica válida.", parent=self.vista)
-            return
-        if not id_producto:
-            messagebox.showwarning("Validación", "Debe seleccionar un producto.", parent=self.vista)
+        if not numero_orden or not id_cliente or not id_producto or not cantidad:
+            messagebox.showwarning("Campos obligatorios", "Completa N° Orden, ClienteID, ProductoID y Cantidad.")
             return
 
         try:
             self.modelo.guardar_orden(
-                numero_orden=num_orden,
-                id_cliente=id_cliente,
-                id_producto=id_producto,
-                cantidad=int(cant_txt),
-                prioridad=self.vista.cb_prioridad.get(),
-                estado_actual=self.vista.cb_estado.get(),
+                numero_orden=numero_orden,
+                id_cliente=int(id_cliente),
+                id_producto=int(id_producto),
+                cantidad=float(cantidad),
+                prioridad=prioridad,
+                estado_actual=estado_actual,
             )
-            self.vista.ent_num_orden.delete(0, "end")
-            self.vista.ent_cantidad.delete(0, "end")
-            self._cargar_ordenes()
-            messagebox.showinfo("Éxito", "Orden de producción registrada.", parent=self.vista)
+            messagebox.showinfo("Éxito", "Orden guardada correctamente.")
+            self.limpiar()
+            self.cargar_ordenes()
         except Exception as e:
-            messagebox.showerror("Error al guardar orden", str(e), parent=self.vista)
+            messagebox.showerror("Error al guardar", str(e))
+
+    def actualizar(self):
+        datos = self.vista.obtener_datos()
+        id_orden = datos.get("id_orden", "").strip()
+        if not id_orden:
+            messagebox.showwarning("Selección requerida", "Selecciona o indica un OrdenID para actualizar.")
+            return
+
+        try:
+            filas_afectadas = self.modelo.actualizar_orden(int(id_orden), datos)
+            if filas_afectadas:
+                messagebox.showinfo("Éxito", "Orden actualizada correctamente.")
+                self.cargar_ordenes()
+            else:
+                messagebox.showwarning("Sin cambios", "No se encontró ninguna orden con ese OrdenID.")
+        except Exception as e:
+            messagebox.showerror("Error al actualizar", str(e))
+
+    def eliminar(self):
+        datos = self.vista.obtener_datos()
+        id_orden = datos.get("id_orden", "").strip()
+        if not id_orden:
+            messagebox.showwarning("Selección requerida", "Selecciona o indica un OrdenID para eliminar.")
+            return
+
+        if not messagebox.askyesno("Confirmar eliminación", f"¿Eliminar la orden con ID {id_orden}?"):
+            return
+
+        try:
+            filas_afectadas = self.modelo.eliminar_orden(int(id_orden))
+            if filas_afectadas:
+                messagebox.showinfo("Éxito", "Orden eliminada correctamente.")
+                self.limpiar()
+                self.cargar_ordenes()
+            else:
+                messagebox.showwarning("No encontrada", "No se encontró ninguna orden con ese OrdenID.")
+        except Exception as e:
+            messagebox.showerror("Error al eliminar", str(e))
+
+    def buscar(self):
+        datos = self.vista.obtener_datos()
+        id_orden = datos.get("id_orden", "").strip()
+        if not id_orden:
+            self.cargar_ordenes()
+            return
+
+        try:
+            fila = self.modelo.buscar_por_id(int(id_orden))
+            if fila:
+                columnas = [c[0] for c in self.vista.CAMPOS]
+                self.vista.rellenar_datos(dict(zip(columnas, fila)))
+                self.vista.cargar_tabla([fila])
+            else:
+                messagebox.showinfo("Sin resultados", "No se encontró ninguna orden con ese OrdenID.")
+        except Exception as e:
+            messagebox.showerror("Error al buscar", str(e))
+
+    def limpiar(self):
+        self.vista.limpiar()

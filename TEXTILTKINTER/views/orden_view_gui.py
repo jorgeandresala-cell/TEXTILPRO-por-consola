@@ -22,6 +22,26 @@ class OrdenViewGUI(ttk.Frame):
         self.botones = {}
         self._construir_ui()
 
+    @property
+    def btn_guardar(self):
+        return self.botones["guardar"]
+
+    @property
+    def btn_actualizar(self):
+        return self.botones["actualizar"]
+
+    @property
+    def btn_eliminar(self):
+        return self.botones["eliminar"]
+
+    @property
+    def btn_buscar(self):
+        return self.botones["buscar"]
+
+    @property
+    def btn_limpiar(self):
+        return self.botones["limpiar"]
+
     def _construir_ui(self):
         bg_gris = "#e6e6e6"
 

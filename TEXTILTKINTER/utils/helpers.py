@@ -1,8 +1,10 @@
 def limpiar_valor(valor):
     if valor is None:
         return None
-    texto = str(valor).strip()
-    return None if texto == "" else texto
+    if isinstance(valor, str):
+        texto = valor.strip()
+        return texto if texto != "" else None
+    return valor
 
 
 def fila_a_dict(campos, fila):

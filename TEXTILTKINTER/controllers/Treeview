@@ -1,0 +1,25 @@
+from utils.gestor_imagenes import seleccionar_imagen, guardar_imagen_registro
+
+
+def al_cargar_imagen(self):
+    datos = self.vista.obtener_datos()
+    id_reg = datos.get("id_cliente")
+    if not id_reg:
+        messagebox.showwarning("Atención", "Primero seleccione o guarde un registro con ID.")
+        return
+
+    origen = seleccionar_imagen(parent=self.vista)
+    if not origen:
+        return
+
+    ruta_guardada = guardar_imagen_registro(
+        ruta_origen=origen,
+        subcarpeta="clientes",
+        identificador=f"cliente_{id_reg}",
+        parent=self.vista,
+    )
+    if ruta_guardada:
+        self.modelo.actualizar_imagen(id_reg, ruta_guardada)
+        self.vista.visor_logo.mostrar_imagen(ruta_guardada)
+        self.cargar_datos()
+        messagebox.showinfo("Éxito", "Imagen asociada al registro.")
